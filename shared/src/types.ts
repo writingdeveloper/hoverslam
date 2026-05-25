@@ -15,6 +15,9 @@ export type PlayerInput = {
   triggerReturn: boolean;
   // Server-side autopilot toggle: when true, server overrides pilot inputs
   autopilotEnabled: boolean;
+  // Grid-fin air brake — held during descent to extend fins to high AoA,
+  // multiplying drag for fuel-free deceleration (real Super Heavy technique).
+  airBrake?: boolean;
   timestamp: number;
 };
 

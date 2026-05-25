@@ -12,6 +12,7 @@ import {
   CATCH_VELOCITY_MAX,
   CATCH_TILT_MAX_DEG,
   CATCH_ARM_OPENNESS_MAX,
+  AIR_BRAKE_DRAG_MULT,
   airDensityRatio,
   windEffectRatio,
 } from "@hoverslam/shared";
@@ -47,10 +48,13 @@ export function stepBooster(
   // 1.0 at sea level → 0 above Kármán line. No drag in space.
   const density = airDensityRatio(b.pos.y);
 
+  // Grid-fin air brake multiplier — only effective in atmosphere
+  const brakeMult = b.airBrake === 1 ? AIR_BRAKE_DRAG_MULT : 1;
+
   // ── Quadratic vertical drag — scales with atmosphere ────
   if (b.vel.y !== 0 && density > 0) {
     const vyAbs = Math.abs(b.vel.y);
-    const dragAccel = DRAG_COEF_VERTICAL * vyAbs * vyAbs * density;
+    const dragAccel = DRAG_COEF_VERTICAL * vyAbs * vyAbs * density * brakeMult;
     const dragDelta = Math.sign(b.vel.y) * dragAccel * dt;
     if (Math.abs(dragDelta) > vyAbs) b.vel.y = 0;
     else b.vel.y -= dragDelta;
@@ -58,7 +62,7 @@ export function stepBooster(
 
   // ── Horizontal drag (mild, linear) — scales with atmosphere ─
   if (density > 0) {
-    const horizDrag = AIR_DRAG * dt * density;
+    const horizDrag = AIR_DRAG * dt * density * brakeMult;
     b.vel.x *= 1 - horizDrag;
     b.vel.z *= 1 - horizDrag;
   }
@@ -86,6 +90,36 @@ export function stepBooster(
     const dzT = towerZ - b.pos.z;
     const horizDist = Math.hypot(dxT, dzT);
     const needsRepositioning = b.pos.y > 100 || horizDist > 15;
+
+    // ── Boostback burn (SpaceX-style) ──────────────────────────
+    // When booster is high AND far from target, fire the main engine with
+    // lateral component to cancel horizontal velocity and start the return
+    // trajectory. Real Super Heavy does this just after stage separation —
+    // 6 engines burn for ~50s to flip horizontal velocity from prograde to
+    // retrograde, then coasts back over the launch site.
+    //
+    // Without this, the eta-based RCS guidance below caps lateral velocity
+    // at ~20 m/s, so a booster 1km downrange takes 50+ seconds to drift
+    // back — by which time it's too low and flies in horizontally.
+    if (b.pos.y > 600 && horizDist > 80) {
+      const tx = dxT / horizDist;
+      const tz = dzT / horizDist;
+      // Target lateral velocity that closes the gap in ~6s (capped for safety)
+      const desiredLatSpeed = Math.min(120, horizDist / 6);
+      const reqVx = tx * desiredLatSpeed;
+      const reqVz = tz * desiredLatSpeed;
+      const errX = reqVx - b.vel.x;
+      const errZ = reqVz - b.vel.z;
+      const errMag = Math.hypot(errX, errZ);
+      if (errMag > 0.5) {
+        // Main-engine class thrust (3-6 Raptors lateral component)
+        // Use up to engine thrust accel (~32 m/s²), scaled by error magnitude.
+        const thrust = Math.min(32, errMag * 4);
+        const scale = thrust / errMag;
+        b.vel.x += errX * scale * dt;
+        b.vel.z += errZ * scale * dt;
+      }
+    }
 
     if (needsRepositioning) {
       // ETA: time available to reach target. If falling fast, use altitude-based.

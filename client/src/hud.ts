@@ -10,13 +10,14 @@ const PHASE_KEY: Record<GamePhase, string> = {
   result: "phase.result",
 };
 
+// Muted sim-style palette — no rainbow phase colors
 const PHASE_COLOR: Record<GamePhase, string> = {
-  waiting: "#888",
-  launching: "#ffaa44",
-  ascending: "#ff8844",
-  returning: "#44ff88",
-  catching: "#ffff44",
-  result: "#aa88ff",
+  waiting: "#7a8a9a",
+  launching: "#c8b070",
+  ascending: "#c8b070",
+  returning: "#80c8a0",
+  catching: "#d0d870",
+  result: "#909aa8",
 };
 
 export type HudData = {
@@ -30,11 +31,9 @@ export type HudData = {
   apogee?: number;
   offset?: number;
   status?: string;
-  myScore: number;
   myStreak: number;
   myCatches: number;
   myPerfect: number;
-  leaderboard: Array<{ name: string; score: number; isYou: boolean }>;
   toast?: { message: string; color: string };
 };
 
@@ -46,8 +45,7 @@ export class HUD {
     private timerEl: HTMLElement,
     private windEl: HTMLElement,
     private boosterEl: HTMLElement,
-    private scoreEl: HTMLElement,
-    private leaderboardEl: HTMLElement,
+    private statsEl: HTMLElement,
     private toastEl: HTMLElement,
     // help element is owned by main.ts (it sets the context-aware text)
     _helpEl: HTMLElement,
@@ -89,21 +87,12 @@ export class HUD {
       this.boosterEl.textContent = "";
     }
 
-    const streak = d.myStreak > 0 ? t("hud.streak", { n: d.myStreak }) : "";
-    this.scoreEl.innerHTML = t("hud.score", {
-      score: d.myScore,
-      streak,
+    // Stats — total catches / perfect / current streak. No score, no leaderboard.
+    this.statsEl.innerHTML = t("hud.stats", {
       catches: d.myCatches,
       perfect: d.myPerfect,
+      streak: d.myStreak,
     });
-
-    const rows = d.leaderboard
-      .map(
-        (l, i) =>
-          `<div style="${l.isYou ? "color:#ffeb70" : ""}">${i + 1}. ${l.name} — ${l.score}</div>`,
-      )
-      .join("");
-    this.leaderboardEl.innerHTML = rows;
 
     if (d.toast) {
       this.showToast(d.toast.message, d.toast.color);

@@ -18,6 +18,8 @@ import { Radar, type RadarTarget } from "./render/radar.js";
 import { PFD } from "./render/pfd.js";
 import type { LaunchSiteType } from "@hoverslam/shared";
 import { t, getLang, setLang, onLangChange, type Lang } from "./i18n.js";
+import { createSettings } from "./settings.js";
+import { ReplayRecorder } from "./replay.js";
 
 const $ = (id: string) => document.getElementById(id)!;
 const appEl = $("app");
@@ -26,6 +28,7 @@ const CAMERA_MODES: CameraMode[] = [
   "orbit",
   "chase",
   "rocket",
+  "cockpit",
   "external",
   "wide",
   "world",
@@ -42,29 +45,30 @@ async function main() {
     $("timer"),
     $("wind"),
     $("booster"),
-    $("score"),
-    $("leaderboard"),
+    $("stats"),
     $("toast"),
     $("help"),
   );
   // Simple key reference — context-aware; rebuilds on language change
   const renderHelp = () => {
     $("help").innerHTML = [
-      `<div style="color:#ff88aa"><b>${t("help.launchHeader")}</b></div>`,
+      `<div style="color:#c8b070"><b>${t("help.launchHeader")}</b></div>`,
       t("help.launchAttitude"),
       t("help.launchRoll"),
       t("help.launchThrust"),
       t("help.launchReturn"),
       "",
-      `<div style="color:#44ff88"><b>${t("help.catchHeader")}</b></div>`,
+      `<div style="color:#80c8a0"><b>${t("help.catchHeader")}</b></div>`,
       t("help.catchArms"),
       t("help.catchOpen"),
       t("help.catchRetro"),
+      t("help.catchBrake"),
       t("help.catchSpace"),
       "",
       `<div style="opacity:0.85"><b>${t("help.commonHeader")}</b></div>`,
       t("help.commonAuto"),
       t("help.commonCamSound"),
+      t("help.commonRclick"),
     ].join("<br/>");
   };
   renderHelp();
@@ -97,6 +101,17 @@ async function main() {
   const input = new InputController();
   const sound = new SoundManager();
   const autopilot = new Autopilot();
+
+  // Settings panel (ESC toggle) — values applied live to camera/sound/HUD
+  const settings = createSettings();
+  settings.onChange((v) => {
+    scene.cameraRig.setFov(v.fov);
+    scene.cameraRig.setSensitivity(v.sensitivity);
+    sound.setMasterVolume(v.volume);
+  });
+
+  // Instant-replay recorder — captures the local booster's pose each frame
+  const replay = new ReplayRecorder();
   const overlay = new Overlay(appEl);
   const summary = new RoundSummary(5);
   const radar = new Radar();
@@ -150,6 +165,21 @@ async function main() {
     { passive: true },
   );
 
+  // ─── Right-click free look ───────────────────────────────────
+  // Suppress the context menu on the canvas and use right-mouse-down/up to
+  // toggle OrbitControls. Works regardless of phase or current camera mode.
+  appEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  appEl.addEventListener("pointerdown", (e) => {
+    if (e.button === 2) scene.cameraRig.setRightLook(true);
+  });
+  const releaseRightLook = (e: PointerEvent) => {
+    if (e.button === 2) scene.cameraRig.setRightLook(false);
+  };
+  appEl.addEventListener("pointerup", releaseRightLook);
+  // Releasing outside the canvas (e.g., dragged off-screen) still cancels.
+  window.addEventListener("pointerup", releaseRightLook);
+  window.addEventListener("blur", () => scene.cameraRig.setRightLook(false));
+
   // ─── Connect ─────────────────────────────────────────────────
   $("status").textContent = t("status.connecting");
   let room: Awaited<ReturnType<typeof connect>>;
@@ -184,7 +214,6 @@ async function main() {
   const boosterInterp = new Map<string, BoosterInterp>();
 
   let myTower: { x: number; z: number } | null = null;
-  let lastScore = 0;
   let lastPhase = "";
 
   callbacks(room.state).players.onAdd((p, sid) => {
@@ -199,14 +228,7 @@ async function main() {
         p.towerAngle,
         (p.launchSite as LaunchSiteType) || "ground",
       );
-      lastScore = p.score;
-
-      callbacks(p).listen("score", (v: number) => {
-        const delta = v - lastScore;
-        if (delta > 0) hud.showToast(`+${delta}`, "#80ffaa");
-        lastScore = v;
-        playerScores.set(sid, v);
-      });
+      // Score tracking removed for sim mode. Server still computes score; we ignore it.
     } else {
       // ── Create visual rig for remote player ────────────────
       const rig = createRemotePlayerRig(
@@ -321,21 +343,25 @@ async function main() {
           scene.triggerCatchSuccess(wp);
           hud.showToast(t("toast.perfect"), "#80ffff");
           sound.playCatch(true);
+          replay.trigger();
         } else if (v === "good") {
           const wp = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
           scene.triggerCatchSuccess(wp);
           hud.showToast(t("toast.caught"), "#80ffaa");
           sound.playCatch(false);
+          replay.trigger();
         } else if (v === "explosion") {
           const wp = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
           scene.triggerExplosion(wp);
           hud.showToast(t("toast.boom"), "#ff5040");
           sound.playExplosion();
+          replay.trigger();
         } else if (v === "timeout") {
           const wp = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
           scene.triggerExplosion(wp);
           hud.showToast(t("toast.timeout"), "#ff8844");
           sound.playExplosion();
+          replay.trigger();
         } else if (v === "ignition") {
           sound.playLiftoff();
         } else if (v === "falling") {
@@ -374,26 +400,15 @@ async function main() {
       modeIdx = CAMERA_MODES.indexOf("tower");
       summary.hide();
     } else if (v === "result") {
-      // Build summary from current state
+      // Sim-mode flight summary — no points/leaderboard, just session stats
       const me = room.state.players.get(room.sessionId);
       const myB = room.state.boosters.get(room.sessionId);
       if (me) {
-        const board = Array.from(playerNames.entries())
-          .map(([sid, name]) => ({
-            name,
-            score: playerScores.get(sid) ?? 0,
-            isYou: sid === room.sessionId,
-          }))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 8);
         summary.show({
           outcome: myB?.lastResult || myB?.status || "—",
-          gainedPts: me.lastScoreGained,
-          totalScore: me.score,
           streak: me.streak,
           totalCatches: me.totalCatches,
           totalPerfect: me.totalPerfect,
-          leaderboard: board,
         });
       }
     }
@@ -413,11 +428,26 @@ async function main() {
   const tmpVec = new THREE.Vector3();
   const camera = scene.cameraRig.camera;
 
+  // FPS counter — exponential moving average over ~30 frames
+  const fpsEl = document.getElementById("fps-counter");
+  let fpsSmoothed = 60;
+  let fpsLastDisplayed = 0;
+
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
+
+    // FPS — EMA smoothing, throttle DOM writes to ~4 Hz
+    if (dt > 0) {
+      const instant = 1 / dt;
+      fpsSmoothed = fpsSmoothed * 0.93 + instant * 0.07;
+      if (fpsEl && now - fpsLastDisplayed > 250) {
+        fpsEl.textContent = `${fpsSmoothed.toFixed(0)} fps`;
+        fpsLastDisplayed = now;
+      }
+    }
 
     // ─── Update input ─────────────────────────────────────────
     input.update(dt);
@@ -538,7 +568,7 @@ async function main() {
           const stacked =
             ["launching", "ignition", "ascending"].includes(myBooster.status) &&
             localBooster?.separated !== 1;
-          const pose: BoosterPose = {
+          const livePose: BoosterPose = {
             x,
             y,
             z,
@@ -551,9 +581,15 @@ async function main() {
             rcsX: localBooster?.rcsX ?? 0,
             rcsZ: localBooster?.rcsZ ?? 0,
           };
-          scene.setBoosterPose(pose);
+          // Record live pose for instant replay (ignored while replay is playing)
+          replay.capture(livePose);
+          // During replay, render the recorded pose instead of the live one
+          const replayPose = replay.currentPose();
+          scene.setBoosterPose(replayPose ?? livePose);
         } else if (!isVisible) {
-          scene.setBoosterPose(null);
+          const replayPose = replay.currentPose();
+          if (replayPose) scene.setBoosterPose(replayPose);
+          else scene.setBoosterPose(null);
         }
       }
     }
@@ -571,15 +607,6 @@ async function main() {
     const stateReady = !!room.state?.players && !!room.state?.boosters;
     const me = stateReady ? room.state.players.get(room.sessionId) : undefined;
     if (me) {
-      const board = Array.from(playerNames.entries())
-        .map(([sid, name]) => ({
-          name,
-          score: playerScores.get(sid) ?? 0,
-          isYou: sid === room.sessionId,
-        }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 8);
-
       const myDx = myBoosterState ? myBoosterState.pos.x - myTower!.x : 0;
       const myDz = myBoosterState ? myBoosterState.pos.z - myTower!.z : 0;
       const myOffset = Math.hypot(myDx, myDz);
@@ -596,11 +623,9 @@ async function main() {
         apogee: me.apogee,
         offset: myBoosterState ? myOffset : undefined,
         status: myBoosterState?.status,
-        myScore: me.score,
         myStreak: me.streak,
         myCatches: me.totalCatches,
         myPerfect: me.totalPerfect,
-        leaderboard: board,
       });
     }
 

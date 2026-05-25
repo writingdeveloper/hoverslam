@@ -1,7 +1,7 @@
 /**
- * Round-end summary overlay. Shows the outcome (perfect/good/explosion/timeout),
- * score gained, full session stats, mini-leaderboard, and a countdown to the
- * next round. Dismisses automatically when the next round starts.
+ * Flight-end summary overlay. Sim-mode: no points, no leaderboard — just the
+ * outcome (perfect / good / RUD / timeout) and rolling session stats.
+ * Dismisses automatically when the next flight starts.
  */
 import { t } from "./i18n.js";
 
@@ -15,22 +15,17 @@ const OUTCOME_KEY: Record<string, { key: string; color: string }> = {
 };
 
 export type SummaryData = {
-  outcome: string; // "perfect" | "good" | "explosion" | "timeout"
-  gainedPts: number;
-  totalScore: number;
+  outcome: string;
   streak: number;
   totalCatches: number;
   totalPerfect: number;
-  leaderboard: Array<{ name: string; score: number; isYou: boolean }>;
 };
 
 export class RoundSummary {
   private el: HTMLElement;
   private titleEl: HTMLElement;
   private outcomeEl: HTMLElement;
-  private gainedEl: HTMLElement;
   private statsEl: HTMLElement;
-  private boardEl: HTMLElement;
   private countdownEl: HTMLElement;
   private hideTimeout: number | null = null;
   private countdownInterval: number | null = null;
@@ -40,9 +35,7 @@ export class RoundSummary {
     this.el = document.getElementById("round-result")!;
     this.titleEl = document.getElementById("rr-title")!;
     this.outcomeEl = document.getElementById("rr-outcome")!;
-    this.gainedEl = document.getElementById("rr-gained")!;
     this.statsEl = document.getElementById("rr-stats")!;
-    this.boardEl = document.getElementById("rr-leaderboard")!;
     this.countdownEl = document.getElementById("rr-countdown")!;
     this.resultDurationSec = resultDurationSec;
     this.el.classList.add("hidden");
@@ -57,23 +50,11 @@ export class RoundSummary {
     this.outcomeEl.style.color = info.color;
     this.outcomeEl.style.textShadow = `0 0 18px ${info.color}80`;
 
-    this.gainedEl.textContent =
-      data.gainedPts > 0 ? t("summary.gained", { n: data.gainedPts }) : t("summary.dash");
-    this.gainedEl.style.display = data.gainedPts > 0 ? "block" : "none";
-
     this.statsEl.innerHTML = [
-      t("summary.total", { n: data.totalScore }),
+      t("summary.catches", { n: data.totalCatches }),
+      t("summary.perfect", { n: data.totalPerfect }),
       t("summary.streak", { n: data.streak }),
-      t("summary.catches", { n: data.totalCatches, perfect: data.totalPerfect }),
     ].join("<br/>");
-
-    const board = data.leaderboard
-      .map(
-        (l, i) =>
-          `<div style="${l.isYou ? "color:#ffeb70" : ""}">${i + 1}. ${l.name} — ${l.score}</div>`,
-      )
-      .join("");
-    this.boardEl.innerHTML = board;
 
     let secsLeft = this.resultDurationSec;
     this.countdownEl.textContent = t("summary.next", { s: secsLeft });

@@ -11,6 +11,10 @@ import {
 import { createGround } from "./render/ground.js";
 import { createOLM, type LaunchPadHandle } from "./render/launchpad.js";
 import {
+  createLaunchpadEnvironment,
+  type LaunchpadEnvironmentHandle,
+} from "./render/launchpad-environment.js";
+import {
   createGroundSite,
   createSeaSite,
   type SiteHandle,
@@ -125,6 +129,9 @@ export function initScene(container: HTMLElement): SceneHandle {
   const olm = createOLM();
   scene.add(olm.group);
 
+  const padEnv: LaunchpadEnvironmentHandle = createLaunchpadEnvironment();
+  scene.add(padEnv.group);
+
   let currentSite: SiteHandle = createGroundSite();
   scene.add(currentSite.group);
 
@@ -184,6 +191,7 @@ export function initScene(container: HTMLElement): SceneHandle {
       tower.group.position,
       boosterVisible ? boosterWorldPos : undefined,
       currentPhase,
+      boosterVisible ? booster.group : undefined,
     );
 
     engineFlame.update(dt);
@@ -192,6 +200,7 @@ export function initScene(container: HTMLElement): SceneHandle {
     catchSparks.update(dt);
     booster.update(dt); // animate RCS puffs + surface effects
     olm.update(dt);
+    padEnv.update(dt);
     currentSite.update(dt);
     space.update(dt, cameraRig.camera.position.y);
 
@@ -238,6 +247,11 @@ export function initScene(container: HTMLElement): SceneHandle {
       const olmX = x + Math.cos(angle) * OLM_OFFSET;
       const olmZ = z + Math.sin(angle) * OLM_OFFSET;
       olm.group.position.set(olmX, 0, olmZ);
+      // Surrounding environment (tank farm, lights, vehicles) sits at OLM
+      // and orients with the tower so the tank farm always faces the same
+      // side of the pad regardless of tower index.
+      padEnv.group.position.set(olmX, 0, olmZ);
+      padEnv.group.rotation.y = angle;
 
       // Swap site if changed
       if (site !== towerSite) {

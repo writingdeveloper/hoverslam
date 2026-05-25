@@ -110,6 +110,12 @@ export const MAX_Q_THROTTLE_LIMIT = 0.7;  // cap throttle to 70% through max-Q
 // (3 inner Raptors, ~6.8 MN / ~250t dry+reserve mass = ~27 m/s² raw, ~17 net)
 export const RETROGRADE_THRUST_MAX = 30;  // m/s² raw at full throttle (was 50 — too high)
 
+// Grid-fin air brake — when extended to high angle of attack, drag multiplies.
+// Real Super Heavy: 4 grid fins deflected ~60° during descent provide enough
+// deceleration to drop terminal velocity from ~200 m/s to ~120 m/s.
+// Fuel-free, only authority is aerodynamic so only active in atmosphere.
+export const AIR_BRAKE_DRAG_MULT = 2.6;   // drag coef multiplier while held
+
 // ─── Wind ─────────────────────────────────────────────────────
 export const WIND_MIN_SPEED = 0;
 export const WIND_MAX_SPEED = 12; // m/s

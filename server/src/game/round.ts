@@ -203,22 +203,34 @@ export class RoundSim {
       const player = this.state.players.get(sid);
       if (!player) continue;
 
-      // ── Server-side autopilot override (when (player.autoFlag === 1)) ──
-      if ((player.autoFlag === 1)) {
-        // Throttle plan calibrated to new realistic TWR:
-        //   burn until ~500m → coast to ~1500m apogee → trigger return
+      // ── Server-side autopilot override (when player.autoFlag === 1) ──
+      // Real Super Heavy: engine gimbals correct attitude continuously, not
+      // instantly. We use a rate-limited P-controller toward vertical instead
+      // of snapping rotPitch/rotYaw to 0, so engaging autopilot mid-flight
+      // (with an off-vertical attitude) eases the rocket back over ~1-2s.
+      if (player.autoFlag === 1) {
         if (b.pos.y > 500) {
           player.throttle = 0;
         } else {
           player.throttle = 1;
         }
-        // Always vertical
         player.pitch = 0;
         player.yaw = 0;
         player.roll = 0;
-        b.rotPitch = 0;
-        b.rotYaw = 0;
-        // Auto-trigger return at apogee (vy near zero) or 2km safety ceiling
+
+        // Gimbal-rate-limited correction (≈ 30°/s ceiling, P-gain 2.0)
+        const MAX_CORRECTION_RATE = 0.52; // rad/s ≈ 30°/s
+        const GAIN = 2.0;
+        const correct = (cur: number) => {
+          const desired = -cur * GAIN;
+          const step = Math.max(-MAX_CORRECTION_RATE, Math.min(MAX_CORRECTION_RATE, desired)) * dt;
+          // Don't overshoot zero
+          if (Math.abs(step) >= Math.abs(cur)) return 0;
+          return cur + step;
+        };
+        b.rotPitch = correct(b.rotPitch);
+        b.rotYaw = correct(b.rotYaw);
+
         if (this.phaseTime >= PHASE_ASCEND_MIN && (b.pos.y > 2000 || b.vel.y < 1)) {
           this.returnRequested.add(sid);
         }

@@ -18,6 +18,8 @@ export class InputController {
   private pilot: PilotState = { pitch: 0, yaw: 0, roll: 0 };
   /** Throttle 0..1 (player-controlled). */
   throttle = 1;
+  /** True while X key held — extends grid fins for fuel-free deceleration. */
+  airBrake = false;
   private closeArmsPending = false;
   private returnPending = false;
   private seq = 0;
@@ -63,6 +65,8 @@ export class InputController {
     if (this.keys.has("control")) {
       this.throttle = Math.max(0, this.throttle - thrRate * dt);
     }
+    // Air brake — X key, instantaneous on/off
+    this.airBrake = this.keys.has("x");
     // WASD context-aware: arm in return phase, rocket pilot in ascend
     if (this.mode === "arm") this.updateArm(dt);
     else this.updatePilot(dt);
@@ -138,6 +142,7 @@ export class InputController {
       throttle: this.throttle,
       triggerReturn: retn,
       autopilotEnabled: false, // overridden in main.ts
+      airBrake: this.airBrake,
       timestamp: Date.now(),
     };
   }

@@ -55,6 +55,9 @@ export class BoosterState extends Schema {
   // Used by client to render side-puff particle effects in the correct direction.
   @type("number") rcsX = 0;
   @type("number") rcsZ = 0;
+  // Air brake (grid fins extended) — 0 = stowed, 1 = deployed. Reflects this
+  // booster's player's X-key state so other clients can render fin deflection.
+  @type("number") airBrake = 0;
   @type("number") rotation = 0; // legacy axial spin (kept for catch checks)
   // Full attitude (radians, applied to mesh in XYZ order)
   @type("number") rotPitch = 0; // around X — forward/back tilt

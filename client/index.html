@@ -140,6 +140,31 @@
         backdrop-filter: blur(4px);
       }
       #lang-toggle:hover { background: rgba(20, 30, 50, 0.85); }
+
+      /* Set by settings panel — hides on-screen HUD without removing it */
+      body.hud-hidden .hud,
+      body.hud-hidden #round-result,
+      body.hud-hidden #fps-counter,
+      body.hud-hidden #lang-toggle { display: none !important; }
+
+      #fps-counter {
+        position: fixed;
+        top: 14px;
+        left: 50%;
+        transform: translateX(60px);
+        z-index: 30;
+        pointer-events: none;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        color: #8aa;
+        background: rgba(10, 16, 32, 0.55);
+        border: 1px solid #2a3145;
+        padding: 3px 8px;
+        border-radius: 3px;
+        backdrop-filter: blur(2px);
+        letter-spacing: 0.3px;
+      }
     </style>
   </head>
   <body>
@@ -155,8 +180,7 @@
     </div>
 
     <div class="hud" id="hud-top-right">
-      <div id="score">0 pts</div>
-      <div id="leaderboard"></div>
+      <div id="stats"></div>
     </div>
 
     <div class="hud" id="hud-bottom-right">
@@ -168,16 +192,16 @@
 
     <button id="lang-toggle" type="button" aria-label="Language">한</button>
 
+    <div id="fps-counter">— fps</div>
+
     <div id="toast"></div>
 
     <div id="round-result" class="hidden">
       <div class="rr-card">
-        <div id="rr-title">ROUND END</div>
+        <div id="rr-title">FLIGHT END</div>
         <div id="rr-outcome">—</div>
-        <div id="rr-gained">+0 pts</div>
         <div id="rr-stats">—</div>
-        <div id="rr-leaderboard"></div>
-        <div id="rr-countdown">Next round in 4s</div>
+        <div id="rr-countdown"></div>
       </div>
     </div>
 

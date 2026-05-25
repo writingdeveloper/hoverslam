@@ -10,7 +10,8 @@ export type CameraMode =
   | "wide"
   | "world"
   | "rocket"
-  | "external";
+  | "external"
+  | "cockpit";
 
 export type CameraRig = {
   camera: THREE.PerspectiveCamera;
@@ -21,32 +22,49 @@ export type CameraRig = {
     towerPos: THREE.Vector3,
     boosterPos: THREE.Vector3 | undefined,
     phase: string,
+    boosterObj?: THREE.Object3D,
   ): void;
   /** Enable/disable free-orbit mouse controls (only active in "free" mode). */
   setFreeEnabled(on: boolean): void;
+  /**
+   * Right-mouse free-look. While engaged, OrbitControls take over from the
+   * camera's current pose so the user can orbit/zoom from wherever they
+   * happen to be. On release, the previous CameraMode resumes.
+   */
+  setRightLook(on: boolean): void;
   /** Trigger a screen-shake effect (amount in world units, duration in seconds). */
   shake(amount: number, duration: number): void;
+  /** Set the camera's vertical FOV in degrees. */
+  setFov(fov: number): void;
+  /** Multiplier on OrbitControls rotate/zoom speed (1.0 = default). */
+  setSensitivity(mult: number): void;
 };
 
 export function createCameraRig(
   aspect: number,
   domElement: HTMLElement,
 ): CameraRig {
-  const camera = new THREE.PerspectiveCamera(55, aspect, 0.5, 5000);
+  // Far plane extended so distant zoom-outs still render the rocket reaching apogee
+  const camera = new THREE.PerspectiveCamera(55, aspect, 0.5, 50000);
   camera.position.set(150, 110, 200);
   camera.lookAt(0, 70, 0);
 
   const orbit = new OrbitControls(camera, domElement);
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.08;
-  orbit.minDistance = 30;
-  orbit.maxDistance = 1500;
-  orbit.maxPolarAngle = Math.PI * 0.49; // can't go below ground
-  orbit.minPolarAngle = 0.05;
+  orbit.minDistance = 5;             // closer dolly-in for inspection
+  orbit.maxDistance = 30000;          // can pull way back to see the whole trajectory
+  orbit.maxPolarAngle = Math.PI * 0.495; // basically horizontal but still above ground
+  orbit.minPolarAngle = 0;            // straight up — can look at the sky
   orbit.target.set(0, 70, 0);
   orbit.enabled = false; // off by default
+  const baseRotateSpeed = orbit.rotateSpeed;
+  const baseZoomSpeed = orbit.zoomSpeed;
 
   let mode: CameraMode = "tower";
+  // Right-look: when true, OrbitControls drive the camera regardless of `mode`.
+  // Releasing right-look restores the scripted mode below.
+  let rightLook = false;
   let orbitAngle = 0;
   const tmpVec = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
@@ -65,13 +83,36 @@ export function createCameraRig(
     camera,
     setMode(m) {
       mode = m;
-      orbit.enabled = m === "free";
+      orbit.enabled = m === "free" || rightLook;
     },
     getMode() {
       return mode;
     },
     setFreeEnabled(on) {
       orbit.enabled = on;
+    },
+    setRightLook(on) {
+      if (on === rightLook) return;
+      rightLook = on;
+      if (on) {
+        // Seed OrbitControls' target ~50m in front of the current camera so the
+        // first drag pivots around what the user is currently looking at.
+        const fwd = new THREE.Vector3();
+        camera.getWorldDirection(fwd);
+        orbit.target.copy(camera.position).addScaledVector(fwd, 50);
+        orbit.enabled = true;
+      } else {
+        orbit.enabled = mode === "free";
+      }
+    },
+    setFov(fov) {
+      camera.fov = Math.max(20, Math.min(120, fov));
+      camera.updateProjectionMatrix();
+    },
+    setSensitivity(mult) {
+      const m = Math.max(0.1, Math.min(5, mult));
+      orbit.rotateSpeed = baseRotateSpeed * m;
+      orbit.zoomSpeed = baseZoomSpeed * m;
     },
     shake(amount, duration) {
       // Use max to prevent a small shake from cutting off a bigger one mid-burst
@@ -81,7 +122,13 @@ export function createCameraRig(
         shakeElapsed = 0;
       }
     },
-    update(dt, towerPos, boosterPos, phase) {
+    update(dt, towerPos, boosterPos, phase, boosterObj) {
+      // Right-look overrides every scripted mode. We still skip the script
+      // entirely so the camera doesn't fight the user's mouse.
+      if (rightLook) {
+        orbit.update();
+        return;
+      }
       switch (mode) {
         case "free": {
           // OrbitControls handles everything; just update damping
@@ -190,6 +237,30 @@ export function createCameraRig(
           );
           lookAt.set(0, 50, 0);
           camera.lookAt(lookAt);
+          break;
+        }
+        case "cockpit": {
+          // FPV from the top of the booster ("nose camera"), looking along the
+          // body's local +Y axis (the way the nose points). Inherits booster
+          // pitch/yaw/roll so the camera tilts with the rocket — during ascent
+          // you see the sky; during belly-flop the horizon rotates with you.
+          if (boosterObj && boosterPos) {
+            // Local +Y offset = top of booster body (BOOSTER_HEIGHT/2 ≈ 35m).
+            // A small +y bump (3m) keeps the camera clear of the nose mesh.
+            const noseLocal = tmpVec.set(0, 38, 0);
+            const noseWorld = noseLocal.applyMatrix4(boosterObj.matrixWorld);
+            camera.position.copy(noseWorld);
+
+            // Forward direction = booster local +Y in world space
+            const forward = new THREE.Vector3(0, 1, 0)
+              .applyQuaternion(boosterObj.quaternion);
+            lookAt.copy(camera.position).addScaledVector(forward, 100);
+            camera.lookAt(lookAt);
+          } else {
+            // No booster — sit on the OLM looking up
+            camera.position.set(towerPos.x + 30, 25, towerPos.z + 30);
+            camera.lookAt(towerPos.x, 250, towerPos.z);
+          }
           break;
         }
         case "wide": {

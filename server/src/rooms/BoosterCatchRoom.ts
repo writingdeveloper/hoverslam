@@ -43,6 +43,11 @@ export class BoosterCatchRoom extends Room<GameStateSchema> {
           armOpenness: input.armOpenness,
         });
       }
+
+      // Mirror air-brake state onto this player's booster so physics + remote
+      // clients can react.
+      const myBooster = this.state.boosters.get(client.sessionId);
+      if (myBooster) myBooster.airBrake = input.airBrake ? 1 : 0;
     });
 
     const tickIntervalMs = 1000 / TICK_RATE;
