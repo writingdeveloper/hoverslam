@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hoverslam — Physics FAQ</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0e18;
+        --panel: #131826;
+        --ink: #e8eaef;
+        --dim: #8c9ab0;
+        --accent: #40ff80;
+        --warn: #ffb040;
+      }
+      html, body { margin: 0; background: var(--bg); color: var(--ink); }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        line-height: 1.65;
+        font-size: 15px;
+        padding: 24px 16px;
+      }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+      }
+      header {
+        border-bottom: 1px solid #2a3145;
+        padding-bottom: 18px;
+        margin-bottom: 28px;
+      }
+      h1 { margin: 0 0 6px; font-size: 28px; }
+      h2 {
+        font-size: 20px;
+        margin: 36px 0 10px;
+        color: var(--accent);
+        border-left: 3px solid var(--accent);
+        padding-left: 10px;
+      }
+      h3 { font-size: 16px; margin: 24px 0 6px; color: var(--warn); }
+      .lang { display: flex; gap: 8px; margin-top: 6px; }
+      .lang button {
+        background: transparent;
+        border: 1px solid #2a3145;
+        color: var(--ink);
+        padding: 6px 14px;
+        border-radius: 18px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .lang button.active { background: var(--accent); color: #000; border-color: transparent; }
+      a { color: #88aaff; }
+      .panel {
+        background: var(--panel);
+        border: 1px solid #2a3145;
+        padding: 14px 18px;
+        border-radius: 6px;
+        margin: 12px 0;
+      }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+      th, td { padding: 8px 10px; border-bottom: 1px solid #2a3145; text-align: left; }
+      th { color: var(--dim); font-weight: 600; }
+      code, pre {
+        background: #1a1f30;
+        color: #c8e0ff;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+      pre { padding: 12px; overflow-x: auto; line-height: 1.5; }
+      .formula { background: #15192a; padding: 12px 16px; border-left: 3px solid #88aaff; font-family: ui-monospace, monospace; margin: 10px 0; }
+      .note { color: var(--dim); font-size: 13px; font-style: italic; }
+      ul, ol { padding-left: 24px; }
+      li { margin: 4px 0; }
+      .back { display: inline-block; margin-top: 28px; padding: 8px 16px; background: var(--accent); color: #000; text-decoration: none; border-radius: 4px; font-weight: 600; }
+      .lang-section { display: none; }
+      .lang-section.active { display: block; }
+      .src { font-size: 13px; color: var(--dim); }
+      .src a { color: #88aaff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>🚀 Hoverslam — Physics FAQ</h1>
+        <div class="lang">
+          <button data-lang="ko">한국어</button>
+          <button class="active" data-lang="en">English</button>
+        </div>
+      </header>
+
+      <!-- =====================  KOREAN  ===================== -->
+      <section class="lang-section" data-lang="ko">
+
+        <h2>1. 게임 개요</h2>
+        <p>
+          <strong>Hoverslam</strong>는 SpaceX 메카질라 캐치 시스템을 모티브로 한
+          멀티플레이 시뮬레이션입니다. 거대한 발사 타워의 "젓가락" 팔로 우주에서 돌아오는
+          Super Heavy 부스터를 정밀하게 잡아내는 것이 목표입니다.
+        </p>
+        <p>실제 SpaceX 공개 데이터를 기반으로 보정된 물리 엔진을 사용합니다. (가능한 범위 내)</p>
+
+        <h2>2. 실제 적용된 물리 법칙</h2>
+
+        <h3>중력 (Gravity)</h3>
+        <div class="formula">a_g = −9.81 m/s²  (지표 기준 표준중력)</div>
+        <p>모든 부스터는 매 시뮬레이션 틱마다 g(중력가속도)만큼 하방 가속됩니다.</p>
+
+        <h3>공기 저항 (Quadratic Drag)</h3>
+        <div class="formula">
+          F_drag = −sign(v) · k · v²<br>
+          a_drag = k · v² &nbsp;&nbsp;(단위 질량당)
+        </div>
+        <p>속도 제곱에 비례하는 항력 모델. 종단속도(terminal velocity):</p>
+        <div class="formula">v_term = √(g / k) = √(9.81 / 0.00025) ≈ <strong>198 m/s</strong></div>
+        <p>
+          SpaceX Super Heavy의 "벨리플롭(belly-flop, 고받음각 강하)" 시 측정된 약
+          <strong>200 m/s</strong> 와 매칭됩니다.
+        </p>
+
+        <h3>역추진 (Suicide Burn / Hoverslam)</h3>
+        <p>
+          연료를 최소로 쓰고 캐치존(약 90m)에서 정확히 vy = 0이 되도록 만드는 SpaceX 기법.
+          매 틱마다 필요한 감속도를 계산하여 엔진을 점화합니다:
+        </p>
+        <div class="formula">
+          a_required = v² / (2 · Δh)<br>
+          여기서 Δh = 현재 고도 − 캐치 고도
+        </div>
+        <p>
+          엔진이 제공해야 할 추력 가속도는 a_required + g (중력을 이겨야 하기 때문).
+          a_required &gt; g 일 때만 엔진 점화 (그렇지 않으면 자유낙하로 충분).
+        </p>
+
+        <h3>측면 유도 (Lateral Guidance)</h3>
+        <p>
+          비례 제어로 OLM을 향해 측면 추력을 가합니다 (실제 부스터의 cold-gas thruster).
+          거리가 멀수록 강한 추력, 가까워지면 자동 감쇠.
+        </p>
+
+        <h3>추력 (Thrust / TWR)</h3>
+        <table>
+          <tr><th>항목</th><th>실제 SpaceX</th><th>본 게임</th></tr>
+          <tr><td>Raptor 2 SL 추력</td><td>230 tf (2.26 MN)</td><td>가속도로 추상화</td></tr>
+          <tr><td>33기 총합</td><td>74.4 MN</td><td>—</td></tr>
+          <tr><td>이륙 TWR</td><td>~1.5 (만재) → ~3 (연소 후)</td><td>~7.6 (게임용 보정)</td></tr>
+          <tr><td>착륙 TWR (3엔진)</td><td>~3.2 (드라이+잔연료)</td><td>~5 (역추진 충분히)</td></tr>
+        </table>
+        <p class="note">
+          실제 추력은 연료 소모로 질량이 줄어 가속도가 변함. 게임은 단순화 위해 일정 추력 가정.
+        </p>
+
+        <h3>그리드핀 / 받음각 (Grid Fins / AoA)</h3>
+        <p>
+          실제 Super Heavy는 4(→ V3에서 3)개 그리드핀으로 받음각을 조정해 강하 중 측면 양력을
+          얻습니다. 본 게임은 이를 단순한 "수직 강하 + 측면 유도"로 추상화. 시각적으로만 표현.
+        </p>
+
+        <h3>역추진 매뉴얼 제어</h3>
+        <p>
+          오토파일럿 OFF 상태에서 귀환 중 <code>Shift</code> 키를 누르면 throttle이 증가하고
+          서버가 throttle 비율로 추가 상승 추력 (최대 +35 m/s²)을 가합니다.
+        </p>
+
+        <h2>3. 게임 vs 현실 비교</h2>
+        <table>
+          <tr><th>요소</th><th>현실</th><th>게임</th><th>이유</th></tr>
+          <tr><td>부스터 높이</td><td>71 m</td><td>70 m</td><td>거의 동일</td></tr>
+          <tr><td>타워 높이</td><td>146 m</td><td>145 m</td><td>거의 동일</td></tr>
+          <tr><td>엔진 개수</td><td>33기 Raptor</td><td>33기 (시각)</td><td>일치</td></tr>
+          <tr><td>그리드핀</td><td>4 (V3는 3)</td><td>4</td><td>시각만</td></tr>
+          <tr><td>BQD</td><td>2개 (LOX + CH4)</td><td>2개 (Cyan + Orange)</td><td>일치</td></tr>
+          <tr><td>홀드다운 클램프</td><td>20개</td><td>20개</td><td>일치</td></tr>
+          <tr><td>연료 소모</td><td>O</td><td>X (무한)</td><td>게임플레이</td></tr>
+          <tr><td>대기 밀도 변화</td><td>고도별</td><td>일정</td><td>단순화</td></tr>
+        </table>
+
+        <h2>4. 자주 묻는 질문</h2>
+
+        <h3>Q: 왜 우주까지 갈 수 있나요?</h3>
+        <p>
+          연료 무한 + 일정 추력 가정 때문에 수동 모드에서 30km+ 까지 비행 가능합니다.
+          이는 게임플레이를 위한 의도된 단순화입니다. 오토파일럿 사용 시 약 400m 고도에서
+          자동으로 귀환을 시작합니다.
+        </p>
+
+        <h3>Q: 종단속도가 진짜 200 m/s인가요?</h3>
+        <p>
+          Super Heavy 같은 큰 부스터가 "벨리플롭" 자세로 강하할 때 실제로 약 720 km/h
+          (≈200 m/s)에 도달합니다. 본 게임의 drag 계수가 정확히 이 값을 재현합니다.
+        </p>
+
+        <h3>Q: 역추진은 어떻게 작동하나요?</h3>
+        <p>
+          서버는 매 틱마다 <code>a = v²/(2d)</code> 공식으로 캐치존에 정확히 vy=0으로 도달하는데
+          필요한 감속도를 계산합니다. 이 값이 중력(9.81)보다 클 때만 엔진 점화. 이는 SpaceX의
+          "수어사이드 번" 또는 "호버슬램" 기법의 실제 수학입니다.
+        </p>
+
+        <h3>Q: 정확한 SpaceX 기술 적용은 어디까지인가요?</h3>
+        <p>적용된 것:</p>
+        <ul>
+          <li>실제 부스터/타워 치수</li>
+          <li>33기 엔진 시각화</li>
+          <li>2개 BQD (LOX + CH4)</li>
+          <li>20개 홀드다운 클램프</li>
+          <li>Flame diverter (Pad 2 스타일)</li>
+          <li>Quadratic drag로 종단속도 매칭</li>
+          <li>Suicide burn 알고리즘 (v²/2d)</li>
+          <li>측면 cold-gas 유도</li>
+          <li>역추진 가능 + throttle 제어</li>
+        </ul>
+        <p>단순화한 것:</p>
+        <ul>
+          <li>연료 / 질량 변화 무시</li>
+          <li>대기 밀도 일정 (고도별 변화 X)</li>
+          <li>그리드핀 받음각 제어 시뮬레이션 X (시각만)</li>
+          <li>회전 관성 단순화</li>
+          <li>풍속 단순화 (수직 무시)</li>
+        </ul>
+
+        <h2>5. 참고 자료</h2>
+        <ul class="src">
+          <li><a href="https://en.wikipedia.org/wiki/SpaceX_Super_Heavy" target="_blank">SpaceX Super Heavy — Wikipedia</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/SpaceX_Raptor" target="_blank">Raptor Engine — Wikipedia</a></li>
+          <li><a href="https://starship-spacex.fandom.com/wiki/Orbital_Launch_Mount_(OLM)" target="_blank">Orbital Launch Mount Wiki</a></li>
+          <li><a href="https://www.universetoday.com/articles/spacexs-mechazilla-catches-starship-booster" target="_blank">Mechazilla Catch (Universe Today)</a></li>
+          <li><a href="https://everydayastronaut.com/spacex-raptor-engine-comparison/" target="_blank">Raptor 1 vs Raptor 2 (Everyday Astronaut)</a></li>
+          <li><a href="https://x.com/SpaceX/status/1955715300256616451" target="_blank">SpaceX V3 Grid Fins (X/Twitter)</a></li>
+        </ul>
+
+      </section>
+
+      <!-- =====================  ENGLISH  ===================== -->
+      <section class="lang-section active" data-lang="en">
+
+        <h2>1. Game Overview</h2>
+        <p>
+          <strong>Hoverslam</strong> is a multiplayer simulation inspired by SpaceX's
+          Mechazilla catch system. The goal: precisely catch a returning Super Heavy booster
+          with the launch tower's "chopstick" arms.
+        </p>
+        <p>The physics engine is calibrated against publicly available SpaceX data where practical.</p>
+
+        <h2>2. Physics Applied</h2>
+
+        <h3>Gravity</h3>
+        <div class="formula">a_g = −9.81 m/s²  (standard surface gravity)</div>
+        <p>Every booster is accelerated downward by g every simulation tick.</p>
+
+        <h3>Quadratic Drag</h3>
+        <div class="formula">
+          F_drag = −sign(v) · k · v²<br>
+          a_drag = k · v² &nbsp;&nbsp;(per unit mass)
+        </div>
+        <p>Velocity-squared drag model. Terminal velocity:</p>
+        <div class="formula">v_term = √(g / k) = √(9.81 / 0.00025) ≈ <strong>198 m/s</strong></div>
+        <p>
+          This matches the measured belly-flop descent speed of the real Super Heavy
+          (~<strong>200 m/s</strong>, high angle-of-attack reentry).
+        </p>
+
+        <h3>Suicide Burn / Hoverslam</h3>
+        <p>
+          The technique pioneered by SpaceX to land using minimum fuel by hitting vy = 0
+          exactly at the catch altitude (~90m). Required deceleration each tick:
+        </p>
+        <div class="formula">
+          a_required = v² / (2 · Δh)<br>
+          where Δh = current altitude − catch altitude
+        </div>
+        <p>
+          Engine thrust must provide a_required + g (to overcome gravity).
+          Engine fires only when a_required &gt; g; otherwise free fall is sufficient.
+        </p>
+
+        <h3>Lateral Guidance</h3>
+        <p>
+          Proportional control applies lateral thrust toward the OLM (mimicking the real
+          booster's cold-gas thrusters). Stronger thrust at greater distance, auto-damped
+          near target.
+        </p>
+
+        <h3>Thrust / TWR</h3>
+        <table>
+          <tr><th>Metric</th><th>Real SpaceX</th><th>This Game</th></tr>
+          <tr><td>Raptor 2 thrust (SL)</td><td>230 tf (2.26 MN)</td><td>abstracted as accel</td></tr>
+          <tr><td>33-engine total</td><td>74.4 MN</td><td>—</td></tr>
+          <tr><td>Liftoff TWR</td><td>~1.5 (fueled) → ~3 (mid-burn)</td><td>~7.6 (gameplay tuned)</td></tr>
+          <tr><td>Landing TWR (3 engines)</td><td>~3.2 (dry + residual)</td><td>~5 (enough margin)</td></tr>
+        </table>
+        <p class="note">
+          Real thrust changes as fuel mass burns off. Game simplifies to constant thrust.
+        </p>
+
+        <h3>Grid Fins / Angle of Attack</h3>
+        <p>
+          Real Super Heavy uses 4 (→ 3 on V3) grid fins to adjust AoA for lateral lift during
+          descent. This game abstracts to "vertical descent + lateral guidance"; grid fins are
+          visual only.
+        </p>
+
+        <h3>Manual Retrograde Control</h3>
+        <p>
+          With autopilot OFF during return, holding <code>Shift</code> increases throttle and
+          the server applies additional upward thrust proportional to throttle (up to
+          +35 m/s²).
+        </p>
+
+        <h2>3. Game vs Reality</h2>
+        <table>
+          <tr><th>Element</th><th>Reality</th><th>Game</th><th>Reason</th></tr>
+          <tr><td>Booster height</td><td>71 m</td><td>70 m</td><td>~match</td></tr>
+          <tr><td>Tower height</td><td>146 m</td><td>145 m</td><td>~match</td></tr>
+          <tr><td>Engine count</td><td>33 Raptor</td><td>33 (visual)</td><td>match</td></tr>
+          <tr><td>Grid fins</td><td>4 (V3 has 3)</td><td>4</td><td>visual only</td></tr>
+          <tr><td>BQDs</td><td>2 (LOX + CH4)</td><td>2 (Cyan + Orange)</td><td>match</td></tr>
+          <tr><td>Hold-down clamps</td><td>20</td><td>20</td><td>match</td></tr>
+          <tr><td>Fuel consumption</td><td>Yes</td><td>No (infinite)</td><td>gameplay</td></tr>
+          <tr><td>Atmospheric variation</td><td>By altitude</td><td>Constant</td><td>simplified</td></tr>
+        </table>
+
+        <h2>4. FAQ</h2>
+
+        <h3>Q: Why can the rocket reach space?</h3>
+        <p>
+          Infinite fuel + constant thrust assumptions mean manual mode can fly 30+ km.
+          This is an intentional gameplay simplification. Autopilot auto-triggers return
+          at ~400m altitude.
+        </p>
+
+        <h3>Q: Is the terminal velocity really 200 m/s?</h3>
+        <p>
+          Yes — the real Super Heavy reaches ~720 km/h (≈200 m/s) during belly-flop descent.
+          This game's drag coefficient is calibrated to reproduce that value exactly.
+        </p>
+
+        <h3>Q: How does retrograde burn work?</h3>
+        <p>
+          The server computes required deceleration each tick via <code>a = v²/(2d)</code> to
+          hit vy=0 precisely at the catch altitude. Engine ignites only when this exceeds
+          gravity (9.81). This is the actual mathematics of SpaceX's "suicide burn" or
+          "hoverslam" technique.
+        </p>
+
+        <h3>Q: How accurate is the SpaceX tech application?</h3>
+        <p>Applied:</p>
+        <ul>
+          <li>Real booster/tower dimensions</li>
+          <li>33-engine visualization</li>
+          <li>2 BQDs (LOX + CH4)</li>
+          <li>20 hold-down clamps</li>
+          <li>Flame diverter (Pad 2 style)</li>
+          <li>Quadratic drag matching terminal velocity</li>
+          <li>Suicide burn algorithm (v²/2d)</li>
+          <li>Lateral cold-gas guidance</li>
+          <li>Player retrograde control via throttle</li>
+        </ul>
+        <p>Simplified:</p>
+        <ul>
+          <li>Fuel / mass changes ignored</li>
+          <li>Atmospheric density constant (no altitude variation)</li>
+          <li>Grid fin AoA control not simulated (visual only)</li>
+          <li>Rotational inertia simplified</li>
+          <li>Wind simplified (no vertical component)</li>
+        </ul>
+
+        <h2>5. References</h2>
+        <ul class="src">
+          <li><a href="https://en.wikipedia.org/wiki/SpaceX_Super_Heavy" target="_blank">SpaceX Super Heavy — Wikipedia</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/SpaceX_Raptor" target="_blank">Raptor Engine — Wikipedia</a></li>
+          <li><a href="https://starship-spacex.fandom.com/wiki/Orbital_Launch_Mount_(OLM)" target="_blank">Orbital Launch Mount Wiki</a></li>
+          <li><a href="https://www.universetoday.com/articles/spacexs-mechazilla-catches-starship-booster" target="_blank">Mechazilla Catch (Universe Today)</a></li>
+          <li><a href="https://everydayastronaut.com/spacex-raptor-engine-comparison/" target="_blank">Raptor 1 vs Raptor 2 (Everyday Astronaut)</a></li>
+          <li><a href="https://x.com/SpaceX/status/1955715300256616451" target="_blank">SpaceX V3 Grid Fins (X/Twitter)</a></li>
+        </ul>
+
+      </section>
+
+      <a href="/" class="back">← Back to game</a>
+    </main>
+
+    <script>
+      const STORAGE_KEY = "hoverslam.lang";
+      const buttons = document.querySelectorAll(".lang button");
+      const sections = document.querySelectorAll(".lang-section");
+
+      function applyLang(lang) {
+        buttons.forEach((x) => x.classList.toggle("active", x.dataset.lang === lang));
+        sections.forEach((s) => s.classList.toggle("active", s.dataset.lang === lang));
+        document.documentElement.lang = lang;
+      }
+
+      // Initial: respect saved choice from the game; else browser language.
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const initial = saved === "ko" || saved === "en"
+        ? saved
+        : (navigator.language || "en").toLowerCase().startsWith("ko") ? "ko" : "en";
+      applyLang(initial);
+
+      buttons.forEach((b) => {
+        b.addEventListener("click", () => {
+          const lang = b.dataset.lang;
+          localStorage.setItem(STORAGE_KEY, lang);
+          applyLang(lang);
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "hoverslam",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @hoverslam/server",
+    "dev:client": "npm run dev -w @hoverslam/client",
+    "build:shared": "npm run build -w @hoverslam/shared",
+    "build:server": "npm run build -w @hoverslam/server",
+    "build:client": "npm run build -w @hoverslam/client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client"
+  }
+}

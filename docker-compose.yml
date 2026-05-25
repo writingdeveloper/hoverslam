@@ -1,0 +1,24 @@
+services:
+  hoverslam:
+    build: .
+    image: hoverslam:latest
+    container_name: hoverslam
+    restart: unless-stopped
+    ports:
+      - "2567:2567"
+    environment:
+      - NODE_ENV=production
+      - PORT=2567
+    networks:
+      - default
+      - proxy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:2567/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  proxy:
+    external: true
